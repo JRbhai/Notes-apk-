@@ -1,0 +1,6 @@
+{
+  "name": "ALINE Notes",
+  "description": "Offline-first Android notes app with rich text, handwriting & drawing, document scanning, Hindi/English OCR, PDF reader & annotation, voice recording, security, cloud sync, and optional AI Smart Assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

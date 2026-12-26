@@ -1,0 +1,117 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Cloud sync metadata for a signed-in ALINE Notes user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "email": { "type": "string", "description": "Verified account email." },
+        "displayName": { "type": "string", "description": "Display name shown in collaboration." },
+        "deviceName": { "type": "string", "description": "Last synced device model." },
+        "lastSyncAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last sync." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "CloudNote": {
+      "title": "CloudNote",
+      "description": "Synced note record scoped to a single user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Note title." },
+        "content": { "type": "string", "description": "Rich text or markdown content." },
+        "folderId": { "type": "string", "description": "Optional local/cloud folder identifier." },
+        "colorHex": { "type": "string", "description": "Note card accent hex." },
+        "coverStyle": { "type": "string", "description": "Card cover style key." },
+        "noteType": { "type": "string", "enum": ["TEXT", "DRAWING", "SCAN", "VOICE", "PDF", "CHECKLIST"], "description": "Primary note modality." },
+        "pinned": { "type": "boolean", "description": "Whether the note is pinned." },
+        "favorite": { "type": "boolean", "description": "Whether the note is favorited." },
+        "locked": { "type": "boolean", "description": "Whether the note is locked locally." },
+        "trashed": { "type": "boolean", "description": "Whether the note is in Trash." },
+        "archived": { "type": "boolean", "description": "Whether the note is archived." },
+        "tags": { "type": "array", "description": "Bounded list of up to 20 tag names." },
+        "version": { "type": "integer", "description": "Monotonic optimistic concurrency version." },
+        "lastEditedBy": { "type": "string", "description": "Display name or UID of last editor." },
+        "localModifiedEpochMs": { "type": "integer", "description": "Client edit epoch millis for conflict detection." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "title", "content", "noteType", "pinned", "favorite", "locked", "trashed", "archived", "version", "localModifiedEpochMs", "createdAt", "updatedAt"]
+    },
+    "CloudFolder": {
+      "title": "CloudFolder",
+      "description": "Synced folder or notebook section.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Folder display name." },
+        "parentId": { "type": "string", "description": "Optional parent folder ID." },
+        "colorHex": { "type": "string", "description": "Folder accent hex." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    },
+    "SharedNote": {
+      "title": "SharedNote",
+      "description": "Collaborative note shared among invited authenticated users.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Creator Firebase Auth UID." },
+        "ownerName": { "type": "string", "description": "Creator display name." },
+        "title": { "type": "string", "description": "Shared note title." },
+        "content": { "type": "string", "description": "Shared note body." },
+        "checklistJson": { "type": "string", "description": "Serialized shared checklist items." },
+        "allowEdit": { "type": "boolean", "description": "True if collaborators can edit; false for view-only." },
+        "memberUids": { "type": "array", "description": "Authorized collaborator UIDs (max 20)." },
+        "memberEmails": { "type": "array", "description": "Invited collaborator emails (max 20)." },
+        "inviteCode": { "type": "string", "description": "Shareable invite token." },
+        "lastEditedBy": { "type": "string", "description": "Name/email of last editor." },
+        "version": { "type": "integer", "description": "Version number for conflict detection." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["ownerId", "ownerName", "title", "content", "allowEdit", "memberUids", "lastEditedBy", "version", "createdAt", "updatedAt"]
+    },
+    "CollaborationActivity": {
+      "title": "CollaborationActivity",
+      "description": "Audit trail entry for a shared note.",
+      "type": "object",
+      "properties": {
+        "shareId": { "type": "string", "description": "Parent shared note ID." },
+        "ownerId": { "type": "string", "description": "Parent owner UID." },
+        "memberUids": { "type": "array", "description": "Denormalized member UIDs matching parent shared note." },
+        "actorUid": { "type": "string", "description": "UID of user performing the action." },
+        "actorName": { "type": "string", "description": "Display name of user performing the action." },
+        "action": { "type": "string", "description": "Summary of the edit or invite action." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["shareId", "ownerId", "memberUids", "actorUid", "actorName", "action", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and cloud sync metadata."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/CloudNote" },
+      "description": "Owner-only cloud-synced notes."
+    },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/CloudFolder" },
+      "description": "Owner-only cloud-synced folders."
+    },
+    "/sharedNotes/{shareId}": {
+      "schema": { "$ref": "#/entities/SharedNote" },
+      "description": "Collaborative notes accessible to owner and invited memberUids."
+    },
+    "/sharedNotes/{shareId}/activity/{activityId}": {
+      "schema": { "$ref": "#/entities/CollaborationActivity" },
+      "description": "Collaboration activity entries with denormalized memberUids."
+    }
+  }
+}

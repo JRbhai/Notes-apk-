@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidStringList(listVal, maxCount) {
+      return listVal is list &&
+        listVal.size() <= maxCount &&
+        (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+        (!('deviceName' in data) || (data.deviceName is string && data.deviceName.size() <= 120)) &&
+        (!('lastSyncAt' in data) || isValidTimestamp(data.lastSyncAt)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudNote(data, ownerUid) {
+      return data.userId is string && data.userId == ownerUid &&
+        data.title is string && data.title.size() <= 500 &&
+        data.content is string && data.content.size() <= 250000 &&
+        (!('folderId' in data) || (data.folderId is string && data.folderId.size() <= 128)) &&
+        (!('colorHex' in data) || (data.colorHex is string && data.colorHex.size() <= 16)) &&
+        (!('coverStyle' in data) || (data.coverStyle is string && data.coverStyle.size() <= 40)) &&
+        data.noteType is string && data.noteType in ['TEXT', 'DRAWING', 'SCAN', 'VOICE', 'PDF', 'CHECKLIST'] &&
+        data.pinned is bool &&
+        data.favorite is bool &&
+        data.locked is bool &&
+        data.trashed is bool &&
+        data.archived is bool &&
+        (!('tags' in data) || isValidStringList(data.tags, 20)) &&
+        data.version is int && data.version >= 1 &&
+        (!('lastEditedBy' in data) || (data.lastEditedBy is string && data.lastEditedBy.size() <= 120)) &&
+        data.localModifiedEpochMs is int && data.localModifiedEpochMs >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudFolder(data, ownerUid) {
+      return data.userId is string && data.userId == ownerUid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        (!('parentId' in data) || (data.parentId is string && data.parentId.size() <= 128)) &&
+        (!('colorHex' in data) || (data.colorHex is string && data.colorHex.size() <= 16)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSharedNote(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 120 &&
+        data.title is string && data.title.size() <= 500 &&
+        data.content is string && data.content.size() <= 250000 &&
+        (!('checklistJson' in data) || (data.checklistJson is string && data.checklistJson.size() <= 100000)) &&
+        data.allowEdit is bool &&
+        isValidStringList(data.memberUids, 20) &&
+        data.memberUids.size() >= 1 &&
+        data.ownerId in data.memberUids &&
+        (!('memberEmails' in data) || isValidStringList(data.memberEmails, 20)) &&
+        (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() <= 64)) &&
+        data.lastEditedBy is string && data.lastEditedBy.size() >= 1 && data.lastEditedBy.size() <= 120 &&
+        data.version is int && data.version >= 1 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCollabActivity(data, shareId) {
+      return data.shareId is string && data.shareId == shareId &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidStringList(data.memberUids, 20) &&
+        data.actorUid is string && data.actorUid == request.auth.uid &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 250 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'email', 'displayName', 'deviceName', 'lastSyncAt', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'deviceName', 'lastSyncAt', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(noteId) &&
+          incoming().keys().hasAll(['userId', 'title', 'content', 'noteType', 'pinned', 'favorite', 'locked', 'trashed', 'archived', 'version', 'localModifiedEpochMs', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'content', 'folderId', 'colorHex', 'coverStyle', 'noteType', 'pinned', 'favorite', 'locked', 'trashed', 'archived', 'tags', 'version', 'lastEditedBy', 'localModifiedEpochMs', 'createdAt', 'updatedAt']) &&
+          isValidCloudNote(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(noteId) &&
+          isValidCloudNote(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'folderId', 'colorHex', 'coverStyle', 'noteType', 'pinned', 'favorite', 'locked', 'trashed', 'archived', 'tags', 'version', 'lastEditedBy', 'localModifiedEpochMs', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(noteId);
+      }
+
+      match /folders/{folderId} {
+        allow get: if isOwner(userId) && isValidId(folderId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(folderId) &&
+          incoming().keys().hasAll(['userId', 'name', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'parentId', 'colorHex', 'createdAt', 'updatedAt']) &&
+          isValidCloudFolder(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(folderId) &&
+          isValidCloudFolder(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'parentId', 'colorHex', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(folderId);
+      }
+    }
+
+    match /sharedNotes/{shareId} {
+      allow get: if isSignedIn() && isValidId(shareId) && (existing().ownerId == request.auth.uid || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || request.auth.uid in existing().memberUids);
+      allow create: if isSignedIn() &&
+        isValidId(shareId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['ownerId', 'ownerName', 'title', 'content', 'allowEdit', 'memberUids', 'lastEditedBy', 'version', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'ownerName', 'title', 'content', 'checklistJson', 'allowEdit', 'memberUids', 'memberEmails', 'inviteCode', 'lastEditedBy', 'version', 'createdAt', 'updatedAt']) &&
+        isValidSharedNote(incoming());
+      allow update: if isSignedIn() &&
+        isValidId(shareId) &&
+        isValidSharedNote(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (existing().ownerId == request.auth.uid &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'checklistJson', 'allowEdit', 'memberUids', 'memberEmails', 'inviteCode', 'lastEditedBy', 'version', 'updatedAt'])) ||
+          (request.auth.uid in existing().memberUids &&
+           existing().allowEdit == true &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'checklistJson', 'lastEditedBy', 'version', 'updatedAt']))
+        );
+      allow delete: if isSignedIn() && isValidId(shareId) && existing().ownerId == request.auth.uid;
+
+      match /activity/{activityId} {
+        allow get: if isSignedIn() && isValidId(shareId) && isValidId(activityId) && (existing().ownerId == request.auth.uid || request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || request.auth.uid in existing().memberUids);
+        allow create: if isSignedIn() &&
+          isValidId(shareId) &&
+          isValidId(activityId) &&
+          incoming().keys().hasAll(['shareId', 'ownerId', 'memberUids', 'actorUid', 'actorName', 'action', 'createdAt']) &&
+          incoming().keys().hasOnly(['shareId', 'ownerId', 'memberUids', 'actorUid', 'actorName', 'action', 'createdAt']) &&
+          isValidCollabActivity(incoming(), shareId) &&
+          exists(/databases/$(database)/documents/sharedNotes/$(shareId)) &&
+          (request.auth.uid == get(/databases/$(database)/documents/sharedNotes/$(shareId)).data.ownerId ||
+           request.auth.uid in get(/databases/$(database)/documents/sharedNotes/$(shareId)).data.memberUids);
+        allow update, delete: if false;
+      }
+    }
+  }
+}

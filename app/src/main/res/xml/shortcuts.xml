@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_text_note"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_edit"
+        android:shortcutShortLabel="@string/shortcut_new_note">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aistudio.alinenotes.kxmpzq"
+            android:targetClass="com.example.MainActivity">
+            <extra android:name="quick_action" android:value="ACTION_NEW_TEXT" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_voice_note"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_btn_speak_now"
+        android:shortcutShortLabel="@string/shortcut_voice_note">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aistudio.alinenotes.kxmpzq"
+            android:targetClass="com.example.MainActivity">
+            <extra android:name="quick_action" android:value="ACTION_NEW_VOICE" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_scan_note"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_camera"
+        android:shortcutShortLabel="@string/shortcut_scan_doc">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aistudio.alinenotes.kxmpzq"
+            android:targetClass="com.example.MainActivity">
+            <extra android:name="quick_action" android:value="ACTION_NEW_SCAN" />
+        </intent>
+    </shortcut>
+</shortcuts>
